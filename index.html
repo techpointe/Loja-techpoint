@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <title>Tech Point | Gestão Elite</title>
+    <style>
+        .modal { display: none; }
+        .modal.active { display: flex; }
+        body { 
+            background-color: #05070a;
+            background-image: linear-gradient(to bottom, rgba(5, 7, 10, 0.9), rgba(15, 23, 42, 0.95)), url('https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=2070&auto=format&fit=crop');
+            background-size: cover; background-position: center; background-attachment: fixed;
+            color: #f1f5f9;
+        }
+        .admin-controls { display: none; }
+        body.is-admin .admin-controls { display: block; }
+        .glass-card { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(12px); border: 1px solid rgba(59, 130, 246, 0.15); }
+    </style>
+</head>
+<body class="font-sans text-sm">
+
+    <nav class="bg-black/60 backdrop-blur-md border-b border-blue-900/50 p-4 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-2xl cursor-pointer tracking-tighter" onclick="location.reload()">
+                <span class="font-extrabold text-blue-500 uppercase italic">TECH</span>
+                <span class="font-light text-slate-300 uppercase italic">POINT</span>
+            </h1>
+            <div class="flex items-center gap-4">
+                <button id="btn-adm-toggle" onclick="handleAdmAuth()" class="text-[10px] text-gray-500 uppercase font-bold hover:text-blue-400 transition">ADM</button>
+                <button onclick="toggleCarrinho()" class="relative bg-blue-600 p-2.5 rounded-xl hover:bg-blue-500 shadow-lg">
+                    🛒 <span id="cart-count" class="absolute -top-2 -right-2 bg-red-500 text-[10px] font-bold rounded-full h-5 w-5 flex items-center justify-center border-2 border-[#05070a]">0</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <section class="admin-controls max-w-6xl mx-auto mt-6 px-4">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="glass-card p-6 rounded-[2rem]">
+                <h3 id="form-title" class="text-blue-400 font-bold mb-4 uppercase text-[10px]">📦 Cadastro / Edição</h3>
+                <div class="space-y-3">
+                    <input type="hidden" id="prodId">
+                    <input type="text" id="prodNome" placeholder="Nome" class="w-full bg-black/40 p-3 rounded-xl border border-gray-700 text-white text-xs outline-none">
+                    <input type="number" id="prodPreco" placeholder="Preço" class="w-full bg-black/40 p-3 rounded-xl border border-gray-700 text-white text-xs outline-none">
+                    <input type="number" id="prodQtd" placeholder="Estoque" class="w-full bg-black/40 p-3 rounded-xl border border-gray-700 text-white text-xs outline-none">
+                    <input type="text" id="prodImg" placeholder="Link da Imagem" class="w-full bg-black/40 p-3 rounded-xl border border-gray-700 text-white text-xs outline-none">
+                    <div class="flex gap-2">
+                        <button id="btn-salvar" onclick="salvarProduto()" class="flex-1 bg-blue-600 py-3 rounded-xl font-bold uppercase text-xs">Salvar</button>
+                        <button id="btn-cancelar" onclick="limparFormulario()" class="hidden bg-gray-700 px-4 rounded-xl text-xs">✕</button>
+                    </div>
+                </div>
+            </div>
+            <div class="glass-card p-6 rounded-[2rem] lg:col-span-2">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-blue-400 font-bold uppercase text-[10px]">📊 Painel Administrativo</h3>
+                    <button onclick="abrirVendaBalcao()" class="bg-green-600 text-white px-4 py-2 rounded-xl text-[10px] font-black uppercase">🛒 Novo PDV</button>
+                </div>
+                <div class="grid grid-cols-2 gap-3 mb-4 text-center">
+                    <div class="bg-black/40 p-3 rounded-2xl border border-green-500/20 text-green-400">
+                        <p class="text-[8px] uppercase">Faturamento</p>
+                        <h2 id="fat-total" class="text-lg font-black">R$ 0,00</h2>
+                    </div>
+                    <div class="bg-black/40 p-3 rounded-2xl border border-blue-500/20 text-blue-400">
+                        <p class="text-[8px] uppercase">Vendas</p>
+                        <h2 id="ven-total" class="text-lg font-black">0</h2>
+                    </div>
+                </div>
+                <div class="h-32"><canvas id="graficoVendas"></canvas></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="max-w-6xl mx-auto py-12 px-4">
+        <h2 class="text-2xl font-black mb-8 uppercase italic border-l-4 border-blue-600 pl-4">Nossa Vitrine</h2>
+        <div id="lista-produtos" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"></div>
+    </section>
+
+    <section class="max-w-6xl mx-auto py-12 px-4 mb-20">
+        <div class="glass-card rounded-[3rem] p-10 text-center">
+            <h2 class="text-2xl font-black text-blue-500 mb-8 uppercase italic">Assistência Especializada</h2>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <button onclick="abrirModalServico('Hardware')" class="bg-black/40 p-6 rounded-3xl border border-gray-800 hover:border-blue-500 transition group">🖥️<br><span class="text-[9px] font-bold uppercase">Hardware</span></button>
+                <button onclick="abrirModalServico('Redes')" class="bg-black/40 p-6 rounded-3xl border border-gray-800 hover:border-blue-500 transition group">🌐<br><span class="text-[9px] font-bold uppercase">Redes</span></button>
+                <button onclick="abrirModalServico('Elétrica')" class="bg-black/40 p-6 rounded-3xl border border-gray-800 hover:border-blue-500 transition group">⚡<br><span class="text-[9px] font-bold uppercase">Elétrica</span></button>
+                <button onclick="abrirModalServico('Celulares')" class="bg-black/40 p-6 rounded-3xl border border-gray-800 hover:border-blue-500 transition group">📱<br><span class="text-[9px] font-bold uppercase">Celulares</span></button>
+            </div>
+        </div>
+    </section>
+
+    <div id="modal-pdv" class="modal fixed inset-0 bg-black/95 z-[200] items-center justify-center p-4">
+        <div class="glass-card w-full max-w-md rounded-[2.5rem] p-8 border-green-500/30">
+            <h2 class="text-xl font-black text-green-500 mb-4 uppercase">Caixa Balcão</h2>
+            <select id="pdv-select" class="w-full p-4 rounded-xl bg-black/40 border border-gray-800 text-white text-xs mb-4 outline-none"></select>
+            <div id="pdv-lista" class="bg-black/40 rounded-xl p-4 max-h-32 overflow-y-auto space-y-2 text-[10px] mb-4"></div>
+            <div class="grid grid-cols-2 gap-2 mb-4">
+                <div class="bg-black/40 p-2 rounded-xl border border-gray-800"><label class="text-[8px] text-gray-500 uppercase">Desconto %</label><input type="number" id="pdv-desc" value="0" oninput="atualizarPDV()" class="w-full bg-transparent text-red-400 font-bold outline-none"></div>
+                <div class="bg-black/40 p-2 rounded-xl border border-gray-800"><label class="text-[8px] text-gray-500 uppercase">Tipo</label><select id="pdv-pag" class="w-full bg-transparent text-white text-[10px] outline-none"><option>Pix</option><option>Cartão</option><option>Dinheiro</option></select></div>
+            </div>
+            <h3 id="pdv-total" class="text-3xl font-black text-green-400 text-center mb-6">R$ 0,00</h3>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="venderPDV()" class="bg-green-600 py-4 rounded-xl font-bold uppercase text-[9px]">Finalizar</button>
+                <button onclick="document.getElementById('modal-pdv').classList.remove('active')" class="bg-gray-800 py-4 rounded-xl font-bold uppercase text-[9px]">Sair</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-carrinho" class="modal fixed inset-0 bg-black/95 z-[150] items-center justify-center p-4">
+        <div class="glass-card w-full max-w-md rounded-[2.5rem] p-8">
+            <h2 class="text-xl font-black text-blue-500 mb-6 uppercase">Meu Carrinho</h2>
+            <div id="carrinho-itens" class="space-y-3 mb-6 max-h-60 overflow-y-auto"></div>
+            <div class="flex justify-between items-center border-t border-white/10 pt-4"><span class="text-xs uppercase text-gray-500">Total</span><span id="carrinho-total" class="text-2xl font-black">R$ 0,00</span></div>
+            <button onclick="finalizarCompraZap()" class="w-full bg-green-600 py-5 rounded-2xl font-black uppercase mt-6">Enviar Pedido</button>
+            <button onclick="toggleCarrinho()" class="w-full mt-4 text-gray-600 uppercase text-[9px]">Fechar</button>
+        </div>
+    </div>
+
+    <div id="modal-servico" class="modal fixed inset-0 bg-black/98 z-[210] items-center justify-center p-4">
+        <div class="glass-card w-full max-w-md rounded-[2.5rem] p-8">
+            <h2 class="text-xl font-black text-blue-500 mb-4 uppercase">Solicitar Serviço</h2>
+            <input type="text" id="servNome" placeholder="Seu Nome" class="w-full p-4 bg-black/40 rounded-xl border border-gray-800 mb-4 outline-none">
+            <textarea id="servObs" placeholder="Descrição do problema..." class="w-full p-4 bg-black/40 rounded-xl border border-gray-800 h-24 mb-4 outline-none"></textarea>
+            <button onclick="enviarServicoZap()" class="w-full bg-blue-600 py-5 rounded-2xl font-black uppercase">Enviar Orçamento</button>
+            <button onclick="document.getElementById('modal-servico').classList.remove('active')" class="w-full mt-4 text-gray-600 uppercase text-[9px]">Cancelar</button>
+        </div>
+    </div>
+
+    <script>
+        const WHATSAPP = "556133005822";
+        let produtos = JSON.parse(localStorage.getItem('tp_db')) || [];
+        let financeiro = JSON.parse(localStorage.getItem('tp_bi')) || { labels: [], entradas: [], totalVendas: 0 };
+        let carrinhoCli = [];
+        let carrinhoPdv = [];
+        let servicoTipo = "";
+
+        // FORÇAR INICIALIZAÇÃO AO CARREGAR
+        window.addEventListener('load', () => {
+            if(localStorage.getItem('tp_admin') === 'true') {
+                document.body.classList.add('is-admin');
+                document.getElementById('btn-adm-toggle').innerText = "SAIR ADM";
+            }
+            renderizar();
+            atualizarFinVis();
+        });
+
+        function handleAdmAuth() {
+            if(document.body.classList.contains('is-admin')) {
+                localStorage.removeItem('tp_admin');
+                location.reload();
+            } else {
+                if(prompt("Senha:") === "techpoint2024") {
+                    localStorage.setItem('tp_admin', 'true');
+                    document.body.classList.add('is-admin');
+                    document.getElementById('btn-adm-toggle').innerText = "SAIR ADM";
+                }
+            }
+        }
+
+        function salvarProduto() {
+            const id = document.getElementById('prodId').value;
+            const nome = document.getElementById('prodNome').value;
+            const preco = document.getElementById('prodPreco').value;
+            const qtd = document.getElementById('prodQtd').value;
+            const img = document.getElementById('prodImg').value || 'https://via.placeholder.com/150';
+
+            if(!nome || !preco || !qtd) return alert("Preencha os campos!");
+
+            if(id) {
+                const idx = produtos.findIndex(p => p.id == id);
+                produtos[idx] = { id: parseInt(id), nome, preco, qtd: parseInt(qtd), img };
+            } else {
+                produtos.push({ id: Date.now(), nome, preco, qtd: parseInt(qtd), img });
+            }
+            limparFormulario();
+            renderizar();
+        }
+
+        function editarProduto(id) {
+            const p = produtos.find(prod => prod.id == id);
+            document.getElementById('prodId').value = p.id;
+            document.getElementById('prodNome').value = p.nome;
+            document.getElementById('prodPreco').value = p.preco;
+            document.getElementById('prodQtd').value = p.qtd;
+            document.getElementById('prodImg').value = p.img;
+            document.getElementById('form-title').innerText = "✏️ Editando Produto";
+            document.getElementById('btn-salvar').innerText = "Atualizar";
+            document.getElementById('btn-cancelar').classList.remove('hidden');
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        }
+
+        function limparFormulario() {
+            document.getElementById('prodId').value = "";
+            document.getElementById('prodNome').value = "";
+            document.getElementById('prodPreco').value = "";
+            document.getElementById('prodQtd').value = "";
+            document.getElementById('prodImg').value = "";
+            document.getElementById('form-title').innerText = "📦 Cadastro / Edição";
+            document.getElementById('btn-salvar').innerText = "Salvar";
+            document.getElementById('btn-cancelar').classList.add('hidden');
+        }
+
+        function renderizar() {
+            const container = document.getElementById('lista-produtos');
+            container.innerHTML = '';
+            produtos.forEach(p => {
+                const esg = p.qtd <= 0;
+                container.innerHTML += `
+                <div class="glass-card p-5 rounded-[2.5rem] flex flex-col relative">
+                    <div class="admin-controls absolute -top-2 -right-2 flex gap-1">
+                        <button onclick="editarProduto(${p.id})" class="bg-orange-500 h-7 w-7 rounded-full text-[10px]">✏️</button>
+                        <button onclick="remover(${p.id})" class="bg-red-600 h-7 w-7 rounded-full text-[10px]">✕</button>
+                    </div>
+                    <div class="h-32 bg-white rounded-2xl mb-4 p-4 flex items-center justify-center"><img src="${p.img}" class="max-h-full"></div>
+                    <h3 class="font-bold text-[10px] uppercase truncate">${p.nome}</h3>
+                    <p class="text-blue-500 font-black text-xl mb-4 italic">R$ ${parseFloat(p.preco).toFixed(2)}</p>
+                    <div class="flex gap-2">
+                        <button onclick="comprarAgora(${p.id})" ${esg?'disabled':''} class="flex-1 bg-green-600 py-3 rounded-xl font-bold uppercase text-[9px] hover:bg-green-500">Comprar</button>
+                        <button onclick="addCarrinho(${p.id})" ${esg?'disabled':''} class="bg-white/5 px-4 rounded-xl border border-white/10 hover:bg-white/10">🛒</button>
+                    </div>
+                    <span class="mt-2 text-[8px] text-center font-bold ${esg?'text-red-500':'text-gray-400'} uppercase">${esg?'Esgotado':p.qtd+' em estoque'}</span>
+                </div>`;
+            });
+            localStorage.setItem('tp_db', JSON.stringify(produtos));
+        }
+
+        // PDV
+        function abrirVendaBalcao() {
+            carrinhoPdv = [];
+            const sel = document.getElementById('pdv-select');
+            sel.innerHTML = '<option value="">Buscar Item...</option>';
+            produtos.forEach(p => { if(p.qtd > 0) sel.innerHTML += `<option value="${p.id}">${p.nome}</option>`; });
+            sel.onchange = () => { const p = produtos.find(prod => prod.id == sel.value); if(p) { carrinhoPdv.push(p); atualizarPDV(); } sel.value = ""; };
+            document.getElementById('modal-pdv').classList.add('active');
+            atualizarPDV();
+        }
+        function atualizarPDV() {
+            const list = document.getElementById('pdv-lista');
+            let t = 0; list.innerHTML = '';
+            carrinhoPdv.forEach(i => { t += parseFloat(i.preco); list.innerHTML += `<div class="flex justify-between"><span>${i.nome}</span><b>R$ ${i.preco}</b></div>`; });
+            const d = parseFloat(document.getElementById('pdv-desc').value) || 0;
+            const final = t - (t * (d/100));
+            document.getElementById('pdv-total').innerText = `R$ ${final.toFixed(2)}`;
+        }
+        function venderPDV() {
+            let t = 0;
+            carrinhoPdv.forEach(i => { t += parseFloat(i.preco); const p = produtos.find(prod => prod.id == i.id); if(p) p.qtd--; });
+            const d = parseFloat(document.getElementById('pdv-desc').value) || 0;
+            const valorFinal = t - (t * (d/100));
+            registrarFinanceiro(valorFinal);
+            document.getElementById('modal-pdv').classList.remove('active');
+            renderizar();
+        }
+
+        // FINANCEIRO & BI
+        const ctx = document.getElementById('graficoVendas').getContext('2d');
+        let chart = new Chart(ctx, { type: 'line', data: { labels: financeiro.labels, datasets: [{ label: 'Vendas', data: financeiro.entradas, borderColor: '#3b82f6', tension: 0.4 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+
+        function registrarFinanceiro(v) {
+            const data = new Date().toLocaleDateString('pt-BR', {day:'2-digit', month:'2-digit'});
+            let idx = financeiro.labels.indexOf(data);
+            if(idx === -1) { financeiro.labels.push(data); financeiro.entradas.push(v); } else { financeiro.entradas[idx] += v; }
+            financeiro.totalVendas++;
+            localStorage.setItem('tp_bi', JSON.stringify(financeiro));
+            atualizarFinVis();
+        }
+
+        function atualizarFinVis() {
+            const total = financeiro.entradas.reduce((a, b) => a + b, 0);
+            document.getElementById('fat-total').innerText = `R$ ${total.toFixed(2)}`;
+            document.getElementById('ven-total').innerText = financeiro.totalVendas;
+            chart.update();
+        }
+
+        // CLIENTE E WHATSAPP
+        function addCarrinho(id) { const p = produtos.find(prod => prod.id == id); if(p) { carrinhoCli.push(p); document.getElementById('cart-count').innerText = carrinhoCli.length; } }
+        function toggleCarrinho() {
+            const m = document.getElementById('modal-carrinho');
+            const list = document.getElementById('carrinho-itens');
+            let t = 0; list.innerHTML = '';
+            carrinhoCli.forEach(i => { t += parseFloat(i.preco); list.innerHTML += `<div class="flex justify-between text-xs bg-white/5 p-2 rounded-lg"><span>${i.nome}</span><b>R$ ${i.preco}</b></div>`; });
+            document.getElementById('carrinho-total').innerText = `R$ ${t.toFixed(2)}`;
+            m.classList.toggle('active');
+        }
+        function comprarAgora(id) { const p = produtos.find(prod => prod.id == id); window.open(`https://api.whatsapp.com/send?phone=${WHATSAPP}&text=Olá! Gostaria de comprar o produto: *${p.nome}*`); }
+        function finalizarCompraZap() {
+            let msg = "*PEDIDO SITE TECH POINT*\n\n";
+            carrinhoCli.forEach(i => msg += `• ${i.nome}\n`);
+            window.open(`https://api.whatsapp.com/send?phone=${WHATSAPP}&text=${encodeURIComponent(msg)}`);
+        }
+        function abrirModalServico(s) { servicoTipo = s; document.getElementById('modal-servico').classList.add('active'); }
+        function enviarServicoZap() {
+            const n = document.getElementById('servNome').value;
+            const o = document.getElementById('servObs').value;
+            const msg = `*TECH POINT - SERVIÇO*\nTipo: ${servicoTipo}\nCliente: ${n}\nObs: ${o}`;
+            window.open(`https://api.whatsapp.com/send?phone=${WHATSAPP}&text=${encodeURIComponent(msg)}`);
+        }
+        function remover(id) { if(confirm("Remover?")) { produtos = produtos.filter(p => p.id !== id); renderizar(); } }
+    </script>
+</body>
+</html>
