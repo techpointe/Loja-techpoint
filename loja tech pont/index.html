@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <title>Tech Point | Sistema Online</title>
+    <style>
+        .modal { display: none; }
+        .modal.active { display: flex; }
+        body { 
+            background-color: #05070a;
+            background-image: linear-gradient(to bottom, rgba(5, 7, 10, 0.9), rgba(15, 23, 42, 0.95)), url('https://images.unsplash.com/photo-1518770660439-4636190af475?q=80&w=2070&auto=format&fit=crop');
+            background-size: cover; background-position: center; background-attachment: fixed;
+            color: #f1f5f9;
+        }
+        .admin-controls { display: none; }
+        body.is-admin .admin-controls { display: block; }
+        .glass-card { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(12px); border: 1px solid rgba(59, 130, 246, 0.15); }
+    </style>
+</head>
+<body class="font-sans text-sm">
+
+    <nav class="bg-black/60 backdrop-blur-md border-b border-blue-900/50 p-4 sticky top-0 z-50">
+        <div class="max-w-6xl mx-auto flex justify-between items-center">
+            <h1 class="text-2xl cursor-pointer tracking-tighter" onclick="location.reload()">
+                <span class="font-extrabold text-blue-500 uppercase italic">TECH</span>
+                <span class="font-light text-slate-300 uppercase italic">POINT</span>
+            </h1>
+            <div class="flex items-center gap-4">
+                <button id="btn-adm-toggle" onclick="handleAdmAuth()" class="text-[10px] text-gray-500 uppercase font-bold hover:text-blue-400">ADM</button>
+                <button onclick="toggleCarrinho()" class="relative bg-blue-600 p-2.5 rounded-xl hover:bg-blue-500">
+                    🛒 <span id="cart-count" class="absolute -top-2 -right-2 bg-red-500 text-[10px] font-bold rounded-full h-5 w-5 flex items-center justify-center">0</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <section class="admin-controls max-w-6xl mx-auto mt-6 px-4">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="glass-card p-6 rounded-[2rem]">
+                <h3 id="form-title" class="text-blue-400 font-bold mb-4 uppercase text-[10px]">📦 Painel Global</h3>
+                <div class="space-y-3">
+                    <input type="hidden" id="prodId">
+                    <input type="text" id="prodNome" placeholder="Nome do Produto" class="w-full bg-black/40 p-3 rounded-xl border border-gray-700 text-white outline-none">
+                    <input type="number" id="prodPreco" placeholder="Preço (R$)" class="w-full bg-black/40 p-3 rounded-xl border border-gray-700 text-white outline-none">
+                    <input type="number" id="prodQtd" placeholder="Estoque" class="w-full bg-black/40 p-3 rounded-xl border border-gray-700 text-white outline-none">
+                    <input type="text" id="prodImg" placeholder="Link da Imagem" class="w-full bg-black/40 p-3 rounded-xl border border-gray-700 text-white outline-none">
+                    <div class="flex gap-2">
+                        <button id="btn-salvar" onclick="salvarNoFirebase()" class="flex-1 bg-blue-600 py-3 rounded-xl font-bold uppercase text-xs">Salvar para Todos</button>
+                        <button id="btn-cancelar" onclick="limparFormulario()" class="hidden bg-gray-700 px-4 rounded-xl">✕</button>
+                    </div>
+                </div>
+            </div>
+            <div class="glass-card p-6 rounded-[2rem] lg:col-span-2">
+                <h3 class="text-blue-400 font-bold uppercase text-[10px] mb-4">📊 Desempenho em Tempo Real</h3>
+                <div class="h-40 flex items-center justify-center text-gray-500 italic">Gráfico sincronizado com o Banco de Dados</div>
+            </div>
+        </div>
+    </section>
+
+    <section class="max-w-6xl mx-auto py-12 px-4">
+        <h2 class="text-2xl font-black mb-8 uppercase italic border-l-4 border-blue-600 pl-4">Produtos Disponíveis</h2>
+        <div id="lista-produtos" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-center">
+            <p class="col-span-full text-blue-400 animate-pulse">Carregando estoque online...</p>
+        </div>
+    </section>
+
+    <script>
+        const WHATSAPP = "556133005822";
+
+        // CONFIGURAÇÃO DO SEU FIREBASE
+        const firebaseConfig = {
+            databaseURL: "https://techpoint-27995-default-rtdb.firebaseio.com/"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let produtosAtuais = [];
+        let carrinhoCli = [];
+
+        // BUSCAR DADOS DO FIREBASE AUTOMATICAMENTE
+        db.ref('produtos').on('value', (snapshot) => {
+            const data = snapshot.val();
+            produtosAtuais = data ? Object.values(data) : [];
+            renderizar(produtosAtuais);
+        });
+
+        function renderizar(lista) {
+            const container = document.getElementById('lista-produtos');
+            if (lista.length === 0) {
+                container.innerHTML = "<p class='col-span-full text-gray-500'>Nenhum produto cadastrado no banco.</p>";
+                return;
+            }
+            container.innerHTML = '';
+            lista.forEach(p => {
+                const esg = p.qtd <= 0;
+                container.innerHTML += `
+                <div class="glass-card p-5 rounded-[2.5rem] relative">
+                    <div class="admin-controls absolute -top-2 -right-2 flex gap-1">
+                        <button onclick="editarLocal('${p.id}')" class="bg-orange-500 h-7 w-7 rounded-full text-[10px]">✏️</button>
+                        <button onclick="removerDoFirebase('${p.id}')" class="bg-red-600 h-7 w-7 rounded-full text-[10px]">✕</button>
+                    </div>
+                    <div class="h-32 bg-white rounded-2xl mb-4 p-4 flex items-center justify-center"><img src="${p.img}" class="max-h-full"></div>
+                    <h3 class="font-bold text-[10px] uppercase truncate">${p.nome}</h3>
+                    <p class="text-blue-500 font-black text-xl italic">R$ ${parseFloat(p.preco).toFixed(2)}</p>
+                    <button onclick="window.open('https://api.whatsapp.com/send?phone=${WHATSAPP}&text=Quero: ${p.nome}')" ${esg?'disabled':''} class="w-full bg-green-600 py-3 rounded-xl font-bold uppercase text-[9px] mt-4">Comprar Agora</button>
+                    <span class="mt-2 block text-[8px] font-bold ${esg?'text-red-500':'text-gray-400'}">${esg?'Esgotado':p.qtd+' em estoque'}</span>
+                </div>`;
+            });
+        }
+
+        // SALVAR NO BANCO DE DADOS (APARECE PARA TODOS)
+        function salvarNoFirebase() {
+            const id = document.getElementById('prodId').value || Date.now().toString();
+            const nome = document.getElementById('prodNome').value;
+            const preco = document.getElementById('prodPreco').value;
+            const qtd = document.getElementById('prodQtd').value;
+            const img = document.getElementById('prodImg').value;
+
+            if(!nome || !preco) return alert("Preencha o básico!");
+
+            db.ref('produtos/' + id).set({
+                id: id,
+                nome: nome,
+                preco: preco,
+                qtd: parseInt(qtd),
+                img: img
+            }).then(() => {
+                limparFormulario();
+                alert("Sincronizado com Sucesso!");
+            });
+        }
+
+        function removerDoFirebase(id) {
+            if(confirm("Excluir para todos os clientes?")) {
+                db.ref('produtos/' + id).remove();
+            }
+        }
+
+        // AUXILIARES
+        function handleAdmAuth() {
+            if(document.body.classList.contains('is-admin')) {
+                document.body.classList.remove('is-admin');
+            } else if(prompt("Senha:") === "techpoint2024") {
+                document.body.classList.add('is-admin');
+            }
+        }
+
+        function editarLocal(id) {
+            const p = produtosAtuais.find(x => x.id == id);
+            document.getElementById('prodId').value = p.id;
+            document.getElementById('prodNome').value = p.nome;
+            document.getElementById('prodPreco').value = p.preco;
+            document.getElementById('prodQtd').value = p.qtd;
+            document.getElementById('prodImg').value = p.img;
+            document.getElementById('btn-cancelar').classList.remove('hidden');
+            window.scrollTo({top:0, behavior:'smooth'});
+        }
+
+        function limparFormulario() {
+            document.getElementById('prodId').value = "";
+            document.getElementById('prodNome').value = "";
+            document.getElementById('prodPreco').value = "";
+            document.getElementById('prodQtd').value = "";
+            document.getElementById('prodImg').value = "";
+            document.getElementById('btn-cancelar').classList.add('hidden');
+        }
+
+        function toggleCarrinho() { alert("Use o botão Comprar Agora para falar direto no WhatsApp!"); }
+    </script>
+</body>
+</html>
